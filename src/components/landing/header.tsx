@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Menu, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Logo } from '@/components/brand/logo'
 
@@ -25,8 +26,11 @@ export function Header() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <Button asChild className="hidden h-10 px-4 sm:inline-flex">
+          <Button variant="outline" asChild className="hidden h-10 px-4 sm:inline-flex">
             <a href="#preview">Explore Live Preview</a>
+          </Button>
+          <Button asChild className="hidden h-10 px-4 sm:inline-flex">
+            <Link to="/app">Launch App</Link>
           </Button>
           <Button
             variant="outline"
@@ -52,10 +56,15 @@ export function Header() {
                 {link.label}
               </a>
             ))}
-            <Button asChild className="mt-1 h-10">
+            <Button variant="outline" asChild className="mt-1 h-10">
               <a href="#preview" onClick={() => setOpen(false)}>
                 Explore Live Preview
               </a>
+            </Button>
+            <Button asChild className="h-10">
+              <Link to="/app" onClick={() => setOpen(false)}>
+                Launch App
+              </Link>
             </Button>
           </nav>
         </div>

@@ -4,5 +4,12 @@ function fetch(request: Request) {
   return app.fetch(request)
 }
 
-export { fetch as GET, fetch as OPTIONS, fetch as POST }
+export {
+  fetch as DELETE,
+  fetch as GET,
+  fetch as OPTIONS,
+  fetch as PATCH,
+  fetch as POST,
+  fetch as PUT,
+}
 export default { fetch }
