@@ -6,6 +6,6 @@ export default defineConfig({
   out: './drizzle',
   dialect: 'postgresql',
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? 'postgresql://abba@localhost:5432/chippota',
+    url: process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5432/chippota',
   },
 })

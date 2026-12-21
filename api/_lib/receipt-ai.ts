@@ -18,14 +18,15 @@ export async function extractReceiptDetails(params: {
   hintText?: string
 }): Promise<ReceiptExtraction> {
   const today = new Date().toISOString().slice(0, 10)
+  const gatewayToken = env.aiGatewayApiKey || env.vercelOidcToken
 
-  if (!env.aiGatewayApiKey || !params.imageBase64) {
+  if (!gatewayToken || !params.imageBase64) {
     return {
       vendor: '',
       amountNgn: 0,
       receiptDate: today,
       category: 'General',
-      notes: env.aiGatewayApiKey
+      notes: gatewayToken
         ? 'No image provided; enter details manually.'
         : 'AI_GATEWAY_API_KEY not configured — enter receipt details manually or configure Vercel AI Gateway.',
       ocrConfidence: 0,
@@ -42,7 +43,7 @@ export async function extractReceiptDetails(params: {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${env.aiGatewayApiKey}`,
+        Authorization: `Bearer ${gatewayToken}`,
       },
       body: JSON.stringify({
         model: env.aiGatewayModel,

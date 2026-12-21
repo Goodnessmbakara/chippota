@@ -1,8 +1,9 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { eq, or } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { PaymentDTO, PaymentRequestResponseDTO, TokenSymbol } from '../../../shared/types.js'
+import { getSessionFromContext } from '../auth.js'
 import { db } from '../db/index.js'
 import { classes, classFields, cycles, members, payments, pools } from '../db/schema.js'
 import { env } from '../env.js'
@@ -247,12 +248,22 @@ paymentRoutes.post('/:id/verify', rateLimit({ max: 60, windowMs: 60_000 }), asyn
   })
 })
 
-paymentRoutes.post('/sweep', async (c) => {
+paymentRoutes.post('/sweep', rateLimit({ max: 10, windowMs: 60_000 }), async (c) => {
+  const session = getSessionFromContext(c)
+  let cronAuthorized = false
+
   if (env.cronSecret) {
-    const auth = c.req.header('authorization')
-    if (auth !== `Bearer ${env.cronSecret}`) {
-      return c.json({ error: 'Unauthorized' }, 401)
+    const auth = c.req.header('authorization') ?? ''
+    const expected = `Bearer ${env.cronSecret}`
+    const authBuf = Buffer.from(auth, 'utf8')
+    const expectedBuf = Buffer.from(expected, 'utf8')
+    if (authBuf.length === expectedBuf.length && timingSafeEqual(authBuf, expectedBuf)) {
+      cronAuthorized = true
     }
+  }
+
+  if (!cronAuthorized && !session) {
+    return c.json({ error: 'Authentication required to sweep pending payments.' }, 401)
   }
 
   const pending = await db.select().from(payments).where(eq(payments.status, 'PENDING'))

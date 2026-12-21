@@ -286,5 +286,27 @@ describe('Chippota Phase 2 Hono API', () => {
       }),
     })
     expect(expRes.status).toBe(201)
+
+    // 10. Security hardening checks: reject SVG receipt upload, anonymous sweep, and untrusted CORS
+    const svgRes = await app.request(`/api/pools/${poolId}/receipts`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        mimeType: 'image/svg+xml',
+        imageBase64: 'data:image/svg+xml;base64,PHN2Zz48c2NyaXB0Pjwvc2NyaXB0Pjwvc3ZnPg==',
+      }),
+    })
+    expect(svgRes.status).toBe(400)
+
+    const anonSweepRes = await app.request('/api/payments/sweep', { method: 'POST' })
+    expect(anonSweepRes.status).toBe(401)
+
+    const corsRes = await app.request('/api/health', {
+      headers: { Origin: 'https://evil.example.com' },
+    })
+    expect(corsRes.headers.get('access-control-allow-origin')).not.toBe('https://evil.example.com')
   })
 })

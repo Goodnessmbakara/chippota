@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { desc, eq, or } from 'drizzle-orm'
+import { and, desc, eq, or } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { maskEmail, maskPhone, maskRegNumber } from '../../../shared/preview-data.js'
@@ -596,7 +596,7 @@ poolRoutes.delete('/:id/members/:memberId', requireAdmin, async (c) => {
     return c.json({ error: 'Only the pool admin can remove members.' }, 403)
   }
 
-  await db.delete(members).where(eq(members.id, memberId))
+  await db.delete(members).where(and(eq(members.id, memberId), eq(members.poolId, poolId)))
   return c.json({ ok: true })
 })
 
@@ -649,9 +649,30 @@ poolRoutes.post(
       return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid receipt payload' }, 400)
     }
 
+    const allowedMimes = new Set(['image/jpeg', 'image/png', 'image/webp'])
+    const rawMime = parsed.data.mimeType?.toLowerCase().trim()
+    if (rawMime && !allowedMimes.has(rawMime)) {
+      return c.json(
+        { error: 'Unsupported image format. Only JPEG, PNG, and WebP receipts are allowed.' },
+        400,
+      )
+    }
+
+    if (parsed.data.imageBase64?.startsWith('data:')) {
+      const match = parsed.data.imageBase64.match(/^data:([^;]+);base64,/i)
+      if (!match || !allowedMimes.has(match[1]!.toLowerCase())) {
+        return c.json(
+          { error: 'Unsupported image data URL. Only JPEG, PNG, and WebP base64 images are allowed.' },
+          400,
+        )
+      }
+    }
+
+    const safeMime = rawMime && allowedMimes.has(rawMime) ? rawMime : 'image/jpeg'
+
     const extracted = await extractReceiptDetails({
       imageBase64: parsed.data.imageBase64,
-      mimeType: parsed.data.mimeType,
+      mimeType: safeMime,
       filename: parsed.data.filename,
       hintText: parsed.data.hintText,
     })
@@ -660,7 +681,7 @@ poolRoutes.post(
     const imageUrl = parsed.data.imageBase64
       ? parsed.data.imageBase64.startsWith('data:')
         ? parsed.data.imageBase64
-        : `data:${parsed.data.mimeType ?? 'image/jpeg'};base64,${parsed.data.imageBase64}`
+        : `data:${safeMime};base64,${parsed.data.imageBase64}`
       : '/receipt-placeholder.svg'
 
     const record = {
@@ -709,6 +730,26 @@ poolRoutes.post(
     const parsed = createExpenseSchema.safeParse(body)
     if (!parsed.success) {
       return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid expense payload' }, 400)
+    }
+
+    if (parsed.data.receiptId) {
+      const foundRcpt = await db
+        .select({ id: receipts.id })
+        .from(receipts)
+        .where(and(eq(receipts.id, parsed.data.receiptId), eq(receipts.poolId, poolId)))
+      if (foundRcpt.length === 0) {
+        return c.json({ error: 'Receipt does not belong to this pool.' }, 400)
+      }
+    }
+
+    if (parsed.data.cycleId) {
+      const foundCycle = await db
+        .select({ id: cycles.id })
+        .from(cycles)
+        .where(and(eq(cycles.id, parsed.data.cycleId), eq(cycles.poolId, poolId)))
+      if (foundCycle.length === 0) {
+        return c.json({ error: 'Cycle does not belong to this pool.' }, 400)
+      }
     }
 
     const txSig = parsed.data.txSignature?.trim() || null

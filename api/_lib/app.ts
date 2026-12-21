@@ -10,12 +10,35 @@ import { poolRoutes } from './routes/pools.js'
 
 const app = new Hono()
 
+const allowedOrigins = new Set(
+  [
+    env.publicAppUrl,
+    !env.isProduction ? 'http://localhost:5173' : '',
+    !env.isProduction ? 'http://localhost:3001' : '',
+  ].filter(Boolean),
+)
+
+// Security headers for all API responses
+app.use('*', async (c, next) => {
+  await next()
+  c.header('X-Content-Type-Options', 'nosniff')
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin')
+  if (!c.req.path.startsWith('/api/actions') && c.req.path !== '/actions.json') {
+    c.header('X-Frame-Options', 'DENY')
+  }
+})
+
+// Strict origin allowlist for credentialed API routes (prevents cross-site credential reflection)
 app.use(
-  '*',
+  '/api/*',
   cors({
-    origin: (origin) => origin || '*',
+    origin: (origin) => {
+      if (!origin) return env.publicAppUrl
+      if (allowedOrigins.has(origin)) return origin
+      return ''
+    },
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization', 'Accept-Encoding'],
+    allowHeaders: ['Content-Type', 'Authorization'],
     credentials: true,
   }),
 )
@@ -30,7 +53,7 @@ const health = {
 app.get('/api/health', (c) => c.json(health))
 app.get('/health', (c) => c.json(health))
 
-// Solana Actions / Blinks manifest
+// Solana Actions / Blinks manifest (requires public CORS per Solana Actions spec)
 const actionsJson = {
   rules: [
     { pathPattern: '/p/*', apiPath: '/api/actions/pay/*' },
