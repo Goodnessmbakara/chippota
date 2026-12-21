@@ -1,9 +1,8 @@
-import { handle } from '@hono/vercel'
 import { app } from './_lib/app.js'
 
-const handler = handle(app)
+function fetch(request: Request) {
+  return app.fetch(request)
+}
 
-export const GET = handler
-export const POST = handler
-export const OPTIONS = handler
-export default handler
+export { fetch as GET, fetch as OPTIONS, fetch as POST }
+export default { fetch }
