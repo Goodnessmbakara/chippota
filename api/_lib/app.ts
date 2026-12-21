@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import { previewCatalog } from '../../shared/preview-data'
+import { previewCatalog } from '../../shared/preview-data.js'
 
 const app = new Hono()
 
